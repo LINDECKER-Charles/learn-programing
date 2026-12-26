@@ -1,0 +1,55 @@
+@import '@ionic/angular/css/core.css';
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
+@import '@fontsource-variable/dm-sans/wght.css';
+
+:root {
+  color-scheme: light;
+  --page: #f6f7f9;
+  --paper: #fff;
+  --ink: #172236;
+  --secondary: #566176;
+  --line: #e0e5ed;
+  --navy: #172438;
+  --orange: #ff9064;
+  --display: 'Bricolage Grotesque Variable', sans-serif;
+  --body: 'DM Sans Variable', sans-serif;
+  --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --ion-font-family: var(--body);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--body); }
+button, input { font: inherit; }
+button { cursor: pointer; color: inherit; }
+button:disabled { cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid #3263b8; outline-offset: 3px; }
+[tabindex="-1"]:focus { outline: none; }
+h1, h2, h3, p { margin: 0; }
+ion-icon { flex: 0 0 auto; vertical-align: middle; }
+code { font-family: var(--mono); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+ion-modal.lesson-modal {
+  --width: min(840px, calc(100vw - 42px));
+  --height: min(760px, calc(100dvh - 48px));
+  --border-radius: 22px;
+  --background: var(--paper);
+  --backdrop-opacity: .55;
+  --box-shadow: 0 20px 70px #10192b48;
+}
+
+@media (max-width: 600px) {
+  ion-modal.lesson-modal {
+    --width: 100vw;
+    --height: 100%;
+    --border-radius: 0;
+  }
+}

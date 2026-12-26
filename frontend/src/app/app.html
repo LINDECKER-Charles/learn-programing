@@ -1,0 +1,353 @@
+<ion-app class="site">
+  <header class="topbar">
+    <button class="wordmark" (click)="home()" aria-label="Syntaxe, accueil">
+      <span class="brand-mark" aria-hidden="true">&gt;_</span>
+      syntaxe<span class="brand-dot">.</span>
+    </button>
+    <button
+      class="header-button"
+      [attr.aria-current]="screen() === 'progression' ? 'page' : null"
+      (click)="show('progression')"
+    >
+      <ion-icon name="bar-chart-outline" aria-hidden="true"></ion-icon>
+      Ma progression
+    </button>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <nav class="language-nav" aria-label="Langages">
+        <p class="nav-label">Langages</p>
+        @for (item of languages; track item.id) {
+          <button
+            class="language-link"
+            [class.selected]="language().id === item.id && screen() !== 'progression'"
+            [attr.aria-current]="language().id === item.id && screen() !== 'progression' ? 'true' : null"
+            (click)="selectLanguage(item)"
+          >
+            <span class="language-icon" [attr.data-language]="item.id" aria-hidden="true">
+              @if (item.id === 'rust') { <ion-icon name="settings-outline"></ion-icon> }
+              @else { {{ item.mark }} }
+            </span>
+            <span>{{ item.name }}</span>
+            @if (item.id !== 'rust') {
+              <span class="language-status">À venir</span>
+            }
+          </button>
+        }
+      </nav>
+
+      <button class="sidebar-progress" (click)="show('progression')">
+        <span class="progress-label">
+          <span>Parcours Rust</span>
+          <strong>{{ percent() }} %</strong>
+        </span>
+        <span class="progress-track"><span [style.width.%]="percent()"></span></span>
+        <span class="progress-caption">{{ done() }} / {{ lessons.length }} leçons terminées</span>
+      </button>
+    </aside>
+
+    <main class="content">
+      @if (screen() === 'progression') {
+        <div class="breadcrumbs">
+          <button (click)="home()">Parcours Rust</button>
+          <ion-icon name="chevron-forward" aria-hidden="true"></ion-icon>
+          <span>Progression</span>
+        </div>
+        <h1 class="page-title" id="page-title" tabindex="-1">Ma progression</h1>
+        <div class="progress-summary">
+          <div class="summary-label"><strong>{{ done() }} / {{ lessons.length }}</strong> leçons terminées</div>
+          <div class="progress-track" role="progressbar" aria-label="Progression Rust" [attr.aria-valuenow]="percent()">
+            <span [style.width.%]="percent()"></span>
+          </div>
+          @if (nextLesson(); as next) {
+            <button #resume class="button button-dark" (click)="openLesson(next, resume)">
+              <ion-icon name="play" aria-hidden="true"></ion-icon>
+              {{ done() ? 'Reprendre le parcours' : 'Commencer le parcours' }}
+            </button>
+          }
+        </div>
+        <div class="curriculum-results">
+          @for (module of chapters; track module.id) {
+            <section class="results-section">
+              <h2>{{ module.title }}</h2>
+              @for (item of module.lessons; track item.id) {
+                <button #attempt class="lesson-row" (click)="openLesson(item, attempt)">
+                  <span>{{ item.title }}</span>
+                  @if (completed()[item.id]; as result) {
+                    <span class="score-pill"><ion-icon name="checkmark" aria-hidden="true"></ion-icon> {{ result.score }}/{{ result.total }}</span>
+                  } @else {
+                    <span class="row-aside">À faire</span>
+                  }
+                  <ion-icon name="chevron-forward" aria-hidden="true"></ion-icon>
+                </button>
+              }
+            </section>
+          }
+        </div>
+      } @else if (screen() === 'chapitre') {
+        <div class="breadcrumbs">
+          <button (click)="home()">Parcours Rust</button>
+          <ion-icon name="chevron-forward" aria-hidden="true"></ion-icon>
+          <span>{{ chapter().title }}</span>
+        </div>
+        <div class="chapter-intro">
+          <span class="module-icon" [attr.data-tone]="chapters.indexOf(chapter())">
+            <ion-icon [name]="icons[chapter().icon]" aria-hidden="true"></ion-icon>
+          </span>
+          <h1 class="page-title" id="page-title" tabindex="-1">{{ chapter().title }}</h1>
+          <p>{{ chapter().description }}</p>
+        </div>
+        <ol class="chapter-lessons">
+          @for (item of chapter().lessons; track item.id; let i = $index) {
+            <li>
+              <button #start class="lesson-row chapter-lesson" (click)="openLesson(item, start)">
+                <span class="lesson-number">{{ i + 1 }}</span>
+                <span class="lesson-description"><strong>{{ item.title }}</strong><span>{{ item.description }}</span></span>
+                @if (completed()[item.id]; as result) {
+                  <span class="score-pill"><ion-icon name="checkmark" aria-hidden="true"></ion-icon> {{ result.score }}/{{ result.total }}</span>
+                } @else {
+                  <span class="row-aside">{{ item.minutes }} min · {{ item.questions.length }} questions</span>
+                }
+                <ion-icon name="chevron-forward" aria-hidden="true"></ion-icon>
+              </button>
+            </li>
+          }
+        </ol>
+      } @else if (language().id !== 'rust') {
+        <div class="breadcrumbs">
+          <span>Parcours</span><ion-icon name="chevron-forward" aria-hidden="true"></ion-icon><span>{{ language().name }}</span>
+        </div>
+        <section class="coming-soon">
+          <span class="language-icon" [attr.data-language]="language().id" aria-hidden="true">{{ language().mark }}</span>
+          <h1 class="page-title" id="page-title" tabindex="-1">Parcours {{ language().name }}</h1>
+          <p>Le parcours est à venir.</p>
+          <p>{{ language().description }}</p>
+          <button class="button button-dark" (click)="home()"><ion-icon name="arrow-back" aria-hidden="true"></ion-icon> Explorer Rust</button>
+        </section>
+      } @else {
+        <div class="breadcrumbs">
+          <span>Parcours</span><ion-icon name="chevron-forward" aria-hidden="true"></ion-icon><span>Rust</span>
+        </div>
+        <section class="hero" aria-labelledby="page-title">
+          <div class="hero-copy">
+            <span class="hero-language"><ion-icon name="settings-outline" aria-hidden="true"></ion-icon> Parcours Rust</span>
+            <h1 id="page-title" tabindex="-1">Rust, de<br class="hero-break"> l’intérieur.</h1>
+            <p>De la compilation à l’asynchrone, explore ce que Rust fait avec ton code.</p>
+            <div class="hero-actions">
+              @if (nextLesson(); as next) {
+                <button #begin class="button button-orange" (click)="openLesson(next, begin)">
+                  <ion-icon name="play" aria-hidden="true"></ion-icon>
+                  {{ done() ? 'Continuer le parcours' : 'Commencer' }}
+                </button>
+              } @else {
+                <button class="button button-orange" (click)="show('progression')">
+                  <ion-icon name="checkmark" aria-hidden="true"></ion-icon> Voir mes résultats
+                </button>
+              }
+              <button class="button button-hero-link" (click)="showModules()">
+                Voir les modules <ion-icon name="arrow-down" aria-hidden="true"></ion-icon>
+              </button>
+            </div>
+          </div>
+
+          <section class="memory-lab" aria-labelledby="lab-title">
+            <header class="lab-header">
+              <div><ion-icon name="code-slash" aria-hidden="true"></ion-icon><h2 id="lab-title">Une chaîne en mémoire</h2></div>
+              <span class="lab-live" aria-label="Démo interactive"><i></i> Démo</span>
+            </header>
+            <div class="experiment-controls" aria-label="Opérations sur la chaîne" role="group">
+              @for (stage of experiments; track stage.action; let i = $index) {
+                <button
+                  [attr.aria-label]="stage.action"
+                  [attr.aria-pressed]="experimentIndex() === i"
+                  (click)="experimentIndex.set(i)"
+                >{{ i + 1 }}<span>{{ stage.action }}</span></button>
+              }
+            </div>
+            <div class="lab-body" aria-live="polite">
+              <div class="lab-code"><span aria-hidden="true">❯</span><code>{{ experiment().code }}</code></div>
+              <div class="memory-map">
+                <div class="memory-bank">
+                  <div class="memory-label">Pile <span>métadonnées</span></div>
+                  <div class="memory-owner"><strong>{{ experiment().owner }}</strong><code>ptr · len · cap</code></div>
+                </div>
+                <div class="memory-wire" aria-hidden="true"><span></span><ion-icon name="arrow-forward"></ion-icon></div>
+                <div class="memory-bank">
+                  <div class="memory-label">Tas <span>données</span></div>
+                  <div class="memory-bytes">
+                    @for (letter of ['R', 'u', 's', 't']; track letter) { <code>{{ letter }}</code> }
+                  </div>
+                </div>
+              </div>
+              <div class="lab-caption">
+                @if (experimentIndex() === 1) { <code class="binding-moved" aria-hidden="true">a</code> }
+                @if (experimentIndex() === 2) { <code class="binding-borrowed" aria-hidden="true">c → b</code> }
+                <p>{{ experiment().detail }}</p>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="modules" aria-labelledby="modules-title">
+          <div class="modules-heading">
+            <div>
+              <h2 id="modules-title" tabindex="-1">Les modules</h2>
+              <p>Observe, manipule, puis vérifie ce que tu as compris.</p>
+            </div>
+            <div class="course-stats">
+              <span><ion-icon name="layers-outline" aria-hidden="true"></ion-icon> {{ lessons.length }} micro-leçons</span>
+              <span><ion-icon name="flash-outline" aria-hidden="true"></ion-icon> {{ totalQuestions }} questions</span>
+            </div>
+          </div>
+          <div class="module-grid">
+            @for (module of chapters; track module.id; let i = $index) {
+              <button class="module-card" [class.first-card]="i === 0" (click)="openChapter(module)">
+                <div class="module-top">
+                  <span class="module-icon" [attr.data-tone]="i"><ion-icon [name]="icons[module.icon]" aria-hidden="true"></ion-icon></span>
+                  <span class="module-order">{{ i + 1 }} / {{ chapters.length }}</span>
+                </div>
+                <h3>{{ module.title }}</h3>
+                <p>{{ module.description }}</p>
+                <span class="module-footer">
+                  <span>
+                    @if (chapterDone(module); as count) {
+                      {{ count }} / {{ module.lessons.length }} leçons terminées
+                    } @else {
+                      {{ module.lessons.length }} leçons
+                    }
+                  </span>
+                  <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon>
+                </span>
+              </button>
+            }
+          </div>
+        </section>
+      }
+    </main>
+  </div>
+
+  <ion-modal
+    class="lesson-modal"
+    [isOpen]="lesson() !== null"
+    aria-labelledby="activity-title"
+    (didPresent)="focusActivity()"
+    (didDismiss)="onLessonClosed()"
+  >
+    <ng-template>
+      @if (lesson(); as activeLesson) {
+        <div class="activity">
+          <header class="activity-header">
+            <div class="activity-label">
+              <span class="language-icon" data-language="rust"><ion-icon name="settings-outline" aria-hidden="true"></ion-icon></span>
+              <span>{{ activeLesson.title }}</span>
+            </div>
+            <button class="icon-button" aria-label="Fermer la leçon" (click)="closeLesson()"><ion-icon name="close" aria-hidden="true"></ion-icon></button>
+          </header>
+          <div class="activity-scroll" id="activity-scroll">
+            @if (phase() === 'demo' && step(); as scene) {
+              <div class="activity-intro">
+                <div class="activity-meta">Démonstration · {{ activeLesson.minutes }} min</div>
+                <h2 id="activity-title" tabindex="-1">{{ activeLesson.title }}</h2>
+                <p>{{ activeLesson.description }}</p>
+              </div>
+              <div class="step-controls" role="group" aria-label="Étapes de la démonstration">
+                @for (item of activeLesson.steps; track $index; let i = $index) {
+                  <button [attr.aria-pressed]="i === stepIndex()" (click)="showStep(i)"><span>{{ i + 1 }}</span> {{ item.title }}</button>
+                }
+              </div>
+              <section class="scene" aria-label="Schéma de l’étape" aria-live="polite">
+                <div class="scene-visual">
+                  @for (lane of scene.lanes; track $index) {
+                    <div class="diagram-lane">
+                      <div class="lane-label">{{ lane.label }}</div>
+                      <div class="diagram-nodes">
+                        @for (node of lane.nodes; track $index; let last = $last) {
+                          <div class="diagram-node" [attr.data-tone]="node.tone">
+                            <strong>{{ node.label }}</strong>
+                            @if (node.detail) { <span>{{ node.detail }}</span> }
+                          </div>
+                          @if (!last) { <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon> }
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+                <p class="scene-caption">{{ scene.description }}</p>
+              </section>
+              @if (scene.code) {
+                <div class="code-panel" aria-label="Extrait Rust">
+                  @for (line of scene.code.split('\n'); track $index; let lineIndex = $index) {
+                    <div [class.active-line]="lineIndex + 1 === scene.activeLine">
+                      <span class="line-number" aria-hidden="true">{{ lineIndex + 1 }}</span><code>{{ line }}</code>
+                    </div>
+                  }
+                </div>
+              }
+            } @else if (phase() === 'quiz' && question(); as currentQuestion) {
+              <div class="quiz">
+                <div class="activity-meta">Question {{ questionIndex() + 1 }} / {{ activeLesson.questions.length }}</div>
+                <div class="quiz-track" aria-hidden="true">
+                  @for (item of activeLesson.questions; track $index) {
+                    <span [class.quiz-segment-active]="$index <= questionIndex()"></span>
+                  }
+                </div>
+                <h2 id="activity-title" tabindex="-1">{{ currentQuestion.prompt }}</h2>
+                <fieldset class="choices" [disabled]="checked()">
+                  <legend class="sr-only">Choisis une réponse</legend>
+                  @for (option of currentQuestion.options; track $index; let i = $index) {
+                    <label class="choice" [class.correct]="checked() && i === currentQuestion.answer" [class.incorrect]="checked() && choice() === i && i !== currentQuestion.answer">
+                      <input type="radio" name="answer" [checked]="choice() === i" (change)="choice.set(i)">
+                      <span>{{ option }}</span>
+                      @if (checked() && i === currentQuestion.answer) { <ion-icon name="checkmark" aria-label="Bonne réponse"></ion-icon> }
+                      @else if (checked() && choice() === i) { <ion-icon name="close" aria-label="Réponse incorrecte"></ion-icon> }
+                    </label>
+                  }
+                </fieldset>
+                @if (checked()) {
+                  <div id="quiz-feedback" class="quiz-feedback" [class.mistake]="choice() !== currentQuestion.answer" tabindex="-1">
+                    <strong>{{ choice() === currentQuestion.answer ? 'Bonne réponse' : 'À retenir' }}</strong>
+                    <p>{{ currentQuestion.explanation }}</p>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="activity-result">
+                <span class="result-icon"><ion-icon [name]="score() === activeLesson.questions.length ? 'checkmark' : 'bar-chart-outline'" aria-hidden="true"></ion-icon></span>
+                <h2 id="activity-title" tabindex="-1">Leçon terminée</h2>
+                <p><strong>{{ score() }} / {{ activeLesson.questions.length }}</strong> bonnes réponses</p>
+                <button class="button button-outline" (click)="startQuiz()"><ion-icon name="reload" aria-hidden="true"></ion-icon> Refaire le quiz</button>
+              </div>
+            }
+          </div>
+          <footer class="activity-footer">
+            @if (phase() === 'demo') {
+              <button class="button button-outline" [disabled]="stepIndex() === 0" (click)="showStep(stepIndex() - 1)">
+                <ion-icon name="chevron-back" aria-hidden="true"></ion-icon> Précédent
+              </button>
+              @if (stepIndex() + 1 < activeLesson.steps.length) {
+                <button class="button button-dark" (click)="showStep(stepIndex() + 1)">Étape suivante <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon></button>
+              } @else {
+                <button class="button button-dark" (click)="startQuiz()">Passer au quiz <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon></button>
+              }
+            } @else if (phase() === 'quiz') {
+              @if (checked()) {
+                <button class="button button-dark" (click)="nextQuestion()">
+                  {{ questionIndex() + 1 === activeLesson.questions.length ? 'Voir mon résultat' : 'Question suivante' }}
+                  <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon>
+                </button>
+              } @else {
+                <button class="button button-dark" [disabled]="choice() === null" (click)="verifyAnswer()">Vérifier</button>
+              }
+            } @else {
+              <button class="button button-outline" (click)="closeLesson()">Fermer</button>
+              @if (followingLesson(); as next) {
+                <button class="button button-dark" (click)="resetLesson(next)">Leçon suivante <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon></button>
+              }
+            }
+          </footer>
+        </div>
+      }
+    </ng-template>
+  </ion-modal>
+</ion-app>

@@ -15,3 +15,16 @@ target/
 #  and can be added to the global gitignore or merged into this file.  For a more nuclear
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
+
+# Angular
+node_modules/
+.angular/
+dist/
+out-tsc/
+coverage/
+
+# Local settings and persisted progress
+.env
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
