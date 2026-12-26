@@ -1,0 +1,57 @@
+name: learn-programing-dev
+
+services:
+  web:
+    image: learn-programing-web:${RELEASE:?Indiquer la référence des images}
+    restart: unless-stopped
+    labels:
+      caddy: ${SITE_DOMAIN:?Indiquer le nom de domaine}
+      caddy.reverse_proxy: "{{upstreams 8080}}"
+      caddy_ingress_network: edge
+    depends_on:
+      api:
+        condition: service_started
+    networks: [edge, application]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ && wget -qO- http://127.0.0.1:8080/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+  api:
+    image: learn-programing-api:${RELEASE:?Indiquer la référence des images}
+    restart: unless-stopped
+    environment:
+      BIND_ADDR: 0.0.0.0:8080
+      DATABASE_PATH: /var/lib/learn-programing/progress.sqlite3
+    volumes:
+      - progress:/var/lib/learn-programing
+    networks: [application]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
+networks:
+  edge:
+    external: true
+    name: edge
+  application:
+    internal: true
+
+volumes:
+  progress:

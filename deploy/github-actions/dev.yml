@@ -1,0 +1,131 @@
+name: Vérifier et livrer dev
+
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: learn-programing-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Tests, compilation et démarrage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Tester Angular
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+
+      - name: Tester Rust
+        working-directory: backend
+        run: |
+          rustup toolchain install 1.93.0 --profile minimal
+          cargo +1.93.0 test --locked
+
+      - name: Construire les images
+        run: bash deploy/build-images.sh "$GITHUB_SHA"
+
+      - name: Vérifier le routage Web et API
+        env:
+          SITE_DOMAIN: learn-programing-ci.example.org
+          RELEASE: ${{ github.sha }}
+        run: |
+          docker network create edge
+          docker compose -f deploy/compose.yaml up --detach --wait --wait-timeout 60
+          docker compose -f deploy/compose.yaml exec -T web sh -e <<'SMOKE'
+          wget -qO /tmp/learn-index.html http://127.0.0.1:8080/parcours/rust
+          cmp /srv/index.html /tmp/learn-index.html
+          wget -qO- http://127.0.0.1:8080/api/health | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'
+          SMOKE
+
+      - name: Préparer les images vérifiées
+        if: github.event_name == 'push' && vars.DEPLOY_DEV == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/learn-programing"
+          docker save "learn-programing-web:$GITHUB_SHA" "learn-programing-api:$GITHUB_SHA" \
+            | gzip -1 > "$RUNNER_TEMP/learn-programing/images.tar.gz"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'push' && vars.DEPLOY_DEV == 'true'
+        with:
+          name: images-${{ github.sha }}
+          path: ${{ runner.temp }}/learn-programing/images.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  deploy:
+    name: Déployer l’environnement dev
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && vars.DEPLOY_DEV == 'true'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: dev
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: images-${{ github.sha }}
+          path: ${{ runner.temp }}/learn-programing
+
+      - name: Transférer et activer la livraison
+        env:
+          DEPLOY_SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          DEPLOY_SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          SITE_DOMAIN: ${{ vars.DEPLOY_SITE_DOMAIN }}
+        run: |
+          [[ "$DEPLOY_SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$DEPLOY_SSH_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          : "${SITE_DOMAIN:?Nom de domaine de l’environnement dev manquant}"
+          [[ "$SITE_DOMAIN" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          : "${DEPLOY_SSH_KEY:?Clé de livraison manquante}"
+          : "${DEPLOY_SSH_KNOWN_HOSTS:?Clé publique de l’hôte manquante}"
+          ssh_dir="$(mktemp -d "$RUNNER_TEMP/learn-ssh.XXXXXX")"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          unset DEPLOY_SSH_KEY DEPLOY_SSH_KNOWN_HOSTS
+
+          options=(-i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts")
+          target="$DEPLOY_SSH_USER@$DEPLOY_SSH_HOST"
+          release_dir="/opt/learn-programing/releases/$GITHUB_SHA"
+          ssh "${options[@]}" "$target" 'test -s /opt/learn-programing/.env && docker network inspect edge >/dev/null'
+          ssh "${options[@]}" "$target" "mkdir -p $release_dir"
+          scp "${options[@]}" deploy/compose.yaml deploy/activate.sh "$target:$release_dir/"
+          ssh "${options[@]}" "$target" docker load < "$RUNNER_TEMP/learn-programing/images.tar.gz"
+          ssh "${options[@]}" "$target" "bash $release_dir/activate.sh $GITHUB_SHA"
+
+      - name: Vérifier le site à travers l’edge TLS
+        env:
+          SITE_DOMAIN: ${{ vars.DEPLOY_SITE_DOMAIN }}
+        run: |
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --max-time 10 "https://$SITE_DOMAIN/" >/dev/null
+          curl --fail --silent --show-error --max-time 10 "https://$SITE_DOMAIN/api/health" \
+            | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'

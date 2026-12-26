@@ -1,0 +1,8 @@
+**
+!backend/
+!backend/**
+backend/target/
+backend/**/target/
+backend/.env*
+backend/**/*.sqlite*
+backend/**/*.db*
